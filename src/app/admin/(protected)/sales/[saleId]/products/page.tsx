@@ -10,7 +10,7 @@ type Props = {
 };
 
 const defaultCustomization = {
-  initialEnabled: true, stickerEnabled: true, referenceImagesEnabled: true, extraRequestEnabled: true,
+  initialEnabled: true, birthDateEnabled: false, stickerEnabled: true, referenceImagesEnabled: true, extraRequestEnabled: true,
 };
 
 export default async function ProductCatalogPage({ params, searchParams }: Props) {

@@ -34,6 +34,7 @@ export function AdminOrderItemEditor({ orderId, orderNumber, orderState, item, i
   const [selectedOptionValueIds, setSelectedOptionValueIds] = useState(() => item.selectedOptions.map((option) => option.valueId))
   const [initialLineCount, setInitialLineCount] = useState(item.initialLineCount)
   const [initialText, setInitialText] = useState(item.initialText)
+  const [birthDate, setBirthDate] = useState(item.birthDate)
   const [stickerSelected, setStickerSelected] = useState(item.stickerSelected)
   const [stickerCategories, setStickerCategories] = useState(item.stickerCategories.join(', '))
   const [extraRequest, setExtraRequest] = useState(item.extraRequest)
@@ -53,6 +54,7 @@ export function AdminOrderItemEditor({ orderId, orderNumber, orderState, item, i
     setSelectedOptionValueIds(item.selectedOptions.map((option) => option.valueId))
     setInitialLineCount(item.initialLineCount)
     setInitialText(item.initialText)
+    setBirthDate(item.birthDate)
     setStickerSelected(item.stickerSelected)
     setStickerCategories(item.stickerCategories.join(', '))
     setExtraRequest(item.extraRequest)
@@ -94,6 +96,7 @@ export function AdminOrderItemEditor({ orderId, orderNumber, orderState, item, i
       {!editing ? <>
         <dl className="info-list">
           <div><dt>옵션</dt><dd>{item.selectedOptions.map((option) => `${option.groupName}: ${option.valueLabel}${option.priceDelta ? ` (+${money(option.priceDelta)})` : ''}`).join(' · ') || '없음'}</dd></div>
+          {(product?.customization.birthDateEnabled || item.birthDate) && <div><dt>생년월일</dt><dd>{item.birthDate || '미입력'}</dd></div>}
           <div><dt>스티커</dt><dd>{item.stickerSelected ? item.stickerCategories.join(', ') || '선택' : '미선택'}</dd></div>
           <div><dt>기타 요청</dt><dd>{item.extraRequest || '-'}</dd></div>
         </dl>
@@ -103,8 +106,10 @@ export function AdminOrderItemEditor({ orderId, orderNumber, orderState, item, i
         <input type="hidden" name="orderItemId" value={item.id} />
         <input type="hidden" name="selectedOptionValueIds" value={JSON.stringify(selectedOptionValueIds)} />
         <input type="hidden" name="initialLineCount" value={initialLineCount} />
+        <input type="hidden" name="birthDate" value={birthDate} />
         <input type="hidden" name="stickerSelected" value={String(stickerSelected)} />
         <div className="form-grid">
+          {(product.customization.birthDateEnabled || birthDate) && <div className="field field--full"><label htmlFor={`birth-date-${item.id}`}>생년월일</label><input id={`birth-date-${item.id}`} type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} /><span className="field__hint">티셔츠에 넣을 생년월일입니다.</span></div>}
           {product.optionGroups.filter((group) => group.active).map((group) => {
             const activeValues = group.values.filter((option) => option.active)
             const selectedCount = activeValues.filter((option) => selected.has(option.id)).length

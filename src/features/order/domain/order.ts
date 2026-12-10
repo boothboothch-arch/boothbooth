@@ -27,7 +27,7 @@ export type ProductConfig = {
   stockLimit: number | null
   remainingStock: number | null
   optionGroups: ProductOptionGroup[]
-  customization: { initialEnabled: boolean; stickerEnabled: boolean; referenceImagesEnabled: boolean; extraRequestEnabled: boolean }
+  customization: { initialEnabled: boolean; birthDateEnabled: boolean; stickerEnabled: boolean; referenceImagesEnabled: boolean; extraRequestEnabled: boolean }
 }
 
 export type OrderItemImageView = {
@@ -45,6 +45,7 @@ export type OrderItemView = {
   selectedOptions: { groupId: string; groupName: string; valueId: string; valueLabel: string; priceDelta: number }[]
   initialText: string
   initialLineCount: 1 | 2
+  birthDate: string
   stickerSelected: boolean
   stickerCategories: string[]
   extraRequest: string

@@ -84,6 +84,7 @@ function itemDefaults(product: ProductConfig): OrderFormInput["items"][number] {
     selectedOptionValueIds,
     initialText: "",
     initialLineCount: 1,
+    birthDate: "",
     stickerSelected: product.customization.stickerEnabled ? null : false,
     stickerCategories: "",
     extraRequest: "",
@@ -685,6 +686,20 @@ export function OrderForm({
                     </p>
                   )}
                   <div className="form-grid compact-grid">
+                    {product.customization.birthDateEnabled && (
+                      <Field
+                        label="생년월일"
+                        error={form.formState.errors.items?.[index]?.birthDate?.message}
+                        full
+                      >
+                        <input
+                          type="date"
+                          aria-label={`${index + 1}번 상품 생년월일`}
+                          {...form.register(`items.${index}.birthDate`)}
+                        />
+                        <span className="field__hint">티셔츠에 넣을 생년월일을 입력해주세요.</span>
+                      </Field>
+                    )}
                     {product.customization.initialEnabled && (
                       <Field
                         label="이니셜"

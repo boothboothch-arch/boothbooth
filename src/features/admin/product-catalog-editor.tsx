@@ -38,6 +38,7 @@ export type CatalogProduct = {
   optionGroups: CatalogOptionGroup[];
   customizationConfig: {
     initialEnabled: boolean;
+    birthDateEnabled: boolean;
     stickerEnabled: boolean;
     referenceImagesEnabled: boolean;
     extraRequestEnabled: boolean;
@@ -95,7 +96,7 @@ export function ProductCatalogEditor({ saleId, product }: { saleId: string; prod
           <h3>주문 입력 항목</h3>
           <div className="product-editor__switches">
             {([
-              ["initialEnabled", "이니셜"], ["stickerEnabled", "스티커"],
+              ["initialEnabled", "이니셜"], ["birthDateEnabled", "생년월일 입력"], ["stickerEnabled", "스티커"],
               ["referenceImagesEnabled", "디자인 참고 이미지"], ["extraRequestEnabled", "기타 요청사항"],
             ] as const).map(([key, label]) => <label className="checkbox" key={key}><input type="checkbox" checked={customization[key]} onChange={(event) => setCustomization((current) => ({ ...current, [key]: event.target.checked }))} /><span>{label}</span></label>)}
           </div>

@@ -38,7 +38,7 @@ export async function getOrderByNumber(orderNumber: string): Promise<OrderView |
       stockLimit,
       remainingStock: stockLimit === null ? null : Math.max(0, stockLimit - (count ?? 0)),
       optionGroups: Array.isArray(product.option_groups) ? product.option_groups as ProductConfig['optionGroups'] : [],
-      customization: { initialEnabled: true, stickerEnabled: true, referenceImagesEnabled: true, extraRequestEnabled: true, ...(product.customization_config as Partial<ProductConfig['customization']> ?? {}) },
+      customization: { initialEnabled: true, birthDateEnabled: false, stickerEnabled: true, referenceImagesEnabled: true, extraRequestEnabled: true, ...(product.customization_config as Partial<ProductConfig['customization']> ?? {}) },
     }
   }))
   const bankSnapshot = order.bank_snapshot as { bankName: string; accountCiphertext: string; holder: string }
@@ -89,6 +89,7 @@ export async function getOrderByNumber(orderNumber: string): Promise<OrderView |
       selectedOptions: Array.isArray(item.selected_options) ? item.selected_options : [],
       initialText: item.initial_text,
       initialLineCount: item.initial_line_count === 2 ? 2 : 1,
+      birthDate: item.birth_date ?? '',
       stickerSelected: item.sticker_selected,
       stickerCategories: item.sticker_categories ?? [],
       extraRequest: item.extra_request,

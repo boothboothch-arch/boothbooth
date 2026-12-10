@@ -8,6 +8,7 @@ import { processOrderEmail } from '@/server/email/order-email'
 import { createAuthServerClient } from '@/server/supabase/server-client'
 import { createPrivilegedClient } from '@/server/supabase/privileged-client'
 import { INITIAL_TEXT_LIMIT } from '@/features/order/domain/order'
+import { itemBirthDateSchema } from '@/features/order/schemas'
 import { z } from 'zod'
 
 function value(formData: FormData, key: string) {
@@ -190,6 +191,7 @@ const adminOrderItemUpdateSchema = z.object({
   selectedOptionValueIds: z.array(z.uuid()).max(30),
   initialText: z.string().trim().max(40).refine((text) => !text || /^[A-Za-z ]+$/.test(text), '이니셜은 영문 대·소문자만 입력해주세요.').refine((text) => text.replaceAll(' ', '').length <= INITIAL_TEXT_LIMIT, `이니셜은 공백 제외 ${INITIAL_TEXT_LIMIT}자까지 입력할 수 있습니다.`),
   initialLineCount: z.union([z.literal(1), z.literal(2)]),
+  birthDate: itemBirthDateSchema,
   stickerSelected: z.boolean(),
   stickerCategories: z.string().trim().max(200),
   extraRequest: z.string().trim().max(300),
@@ -216,6 +218,7 @@ export async function updateOrderItemAction(formData: FormData) {
     selectedOptionValueIds: jsonValue(formData, 'selectedOptionValueIds', null),
     initialText: value(formData, 'initialText'),
     initialLineCount: Number(value(formData, 'initialLineCount')),
+    birthDate: formData.has('birthDate') ? value(formData, 'birthDate') : undefined,
     stickerSelected: value(formData, 'stickerSelected') === 'true',
     stickerCategories: value(formData, 'stickerCategories'),
     extraRequest: value(formData, 'extraRequest'),
@@ -231,6 +234,7 @@ export async function updateOrderItemAction(formData: FormData) {
       selectedOptionValueIds: parsed.data.selectedOptionValueIds,
       initialText: parsed.data.initialText,
       initialLineCount: parsed.data.initialLineCount,
+      birthDate: parsed.data.birthDate,
       stickerSelected: parsed.data.stickerSelected,
       stickerCategories: parsed.data.stickerSelected ? parsed.data.stickerCategories : '',
       extraRequest: parsed.data.extraRequest,
@@ -306,6 +310,7 @@ export async function saveProductAction(formData: FormData) {
   const sortOrder = Number(value(formData, 'sortOrder'))
   const optionGroups = z.array(optionGroupSchema).refine((groups) => new Set(groups.map((group) => group.id)).size === groups.length, '옵션 그룹 식별자가 중복되었습니다.').safeParse(jsonValue(formData, 'optionGroups', null))
   const customizationConfig = z.object({
+    birthDateEnabled: z.boolean().optional().default(false),
     initialEnabled: z.boolean(), stickerEnabled: z.boolean(), referenceImagesEnabled: z.boolean(), extraRequestEnabled: z.boolean(),
   }).safeParse(jsonValue(formData, 'customizationConfig', null))
   const validNumbers = Number.isInteger(unitPrice) && unitPrice >= 0 && Number.isInteger(sortOrder)

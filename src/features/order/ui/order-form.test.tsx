@@ -1,10 +1,32 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { OrderForm } from './order-form'
 import type { ProductConfig, ProductOptionGroup } from '../domain/order'
 
 vi.mock('next/script', () => ({ default: () => null }))
 afterEach(cleanup)
+
+it('shows a separate birth date field only for products with birth date input enabled', () => {
+  const product: ProductConfig = {
+    id: crypto.randomUUID(), type: 'shirt', name: '생일티셔츠', description: '', unitPrice: 42000,
+    stockLimit: null, remainingStock: null, optionGroups: [],
+    customization: { initialEnabled: false, birthDateEnabled: true, stickerEnabled: false, referenceImagesEnabled: false, extraRequestEnabled: false },
+  }
+  const disabled: ProductConfig = { ...product, id: crypto.randomUUID(), name: '기본티셔츠', customization: { ...product.customization, birthDateEnabled: false } }
+  render(<OrderForm products={[product, disabled]} serverNow={new Date().toISOString()}
+    hardExpiresAt={new Date(Date.now() + 30 * 60_000).toISOString()}
+    shippingFee={3000} freeShippingThreshold={80000} remoteAreaSurcharge={0} remotePostalRanges={[]} />)
+  fireEvent.click(screen.getByRole('button', { name: '생일티셔츠 추가' }))
+  fireEvent.click(screen.getByRole('button', { name: '기본티셔츠 추가' }))
+  const first = screen.getByLabelText('1번 상품 생년월일')
+  const second = screen.getByLabelText('2번 상품 생년월일')
+  fireEvent.change(first, { target: { value: '2000-02-29' } })
+  fireEvent.change(second, { target: { value: '2020-05-06' } })
+  expect(first).toHaveValue('2000-02-29')
+  expect(second).toHaveValue('2020-05-06')
+  expect(screen.queryByLabelText('3번 상품 생년월일')).not.toBeInTheDocument()
+  expect(document.querySelector('input[name="birthDate"]')).not.toBeInTheDocument()
+})
 
 it('shows option groups and values in catalog order even when stored sortOrder values disagree', () => {
   const size: ProductOptionGroup = {
@@ -27,7 +49,7 @@ it('shows option groups and values in catalog order even when stored sortOrder v
   const product: ProductConfig = {
     id: crypto.randomUUID(), type: 'shirt', name: '테스트 상품', description: '', unitPrice: 30000,
     stockLimit: null, remainingStock: null, optionGroups: [size, extras],
-    customization: { initialEnabled: false, stickerEnabled: false, referenceImagesEnabled: false, extraRequestEnabled: false },
+    customization: { initialEnabled: false, birthDateEnabled: false, stickerEnabled: false, referenceImagesEnabled: false, extraRequestEnabled: false },
   }
   render(<OrderForm products={[product]} serverNow={new Date().toISOString()}
     hardExpiresAt={new Date(Date.now() + 30 * 60_000).toISOString()}

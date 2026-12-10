@@ -103,6 +103,7 @@ function orderDraft(order: OrderView): CustomerOrderUpdateInput {
       ),
       initialText: item.initialText,
       initialLineCount: item.initialLineCount,
+      birthDate: item.birthDate,
       stickerSelected: item.stickerSelected,
       stickerCategories: item.stickerCategories.join(", "),
       extraRequest: item.extraRequest,
@@ -843,6 +844,7 @@ export function OrderDetail({
                 </div>
                 <b>{item.lineAmount.toLocaleString("ko-KR")}원</b>
               </div>
+              {item.birthDate && <p><strong>생년월일</strong> {item.birthDate}</p>}
               {item.stickerSelected && (
                 <p>
                   <strong>스티커</strong>{" "}
@@ -1162,6 +1164,17 @@ export function OrderDetail({
                             </Field>
                           );
                         })}
+                      {(product.customization.birthDateEnabled || item.birthDate) && (
+                        <Field label="생년월일" full>
+                          <input
+                            type="date"
+                            aria-label={`${index + 1}번 상품 생년월일`}
+                            value={item.birthDate ?? ""}
+                            onChange={(event) => updateItem(index, { birthDate: event.target.value })}
+                          />
+                          <span className="field__hint">티셔츠에 넣을 생년월일을 입력해주세요.</span>
+                        </Field>
+                      )}
                       {product.customization.initialEnabled && (
                         <Field label="이니셜" full>
                           <input

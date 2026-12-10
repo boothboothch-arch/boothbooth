@@ -3,8 +3,8 @@ import { isCustomerEditable, limitInitialTextInput, orderStateOptions, orderStat
 import { customerOrderUpdateSchema, orderFormSchema, orderLookupSchema } from './schemas'
 
 const products: ProductConfig[] = [
-  { id: '20000000-0000-0000-0000-000000000001', type: 'shirt', name: '이니셜 티셔츠', description: '', unitPrice: 33000, stockLimit: null, remainingStock: null, customization: { initialEnabled: true, stickerEnabled: true, referenceImagesEnabled: true, extraRequestEnabled: true }, optionGroups: [{ id: '30000000-0000-4000-8000-000000000001', name: '사이즈', selectionType: 'single', required: true, minSelections: 1, maxSelections: 1, sortOrder: 0, active: true, values: [{ id: '40000000-0000-4000-8000-000000000001', label: 'M', priceDelta: 0, sortOrder: 0, active: true }, { id: '40000000-0000-4000-8000-000000000002', label: '2XL', priceDelta: 2000, sortOrder: 1, active: true }] }] },
-  { id: '20000000-0000-0000-0000-000000000002', type: 'bag', name: '이니셜 가방', description: '', unitPrice: 20000, stockLimit: null, remainingStock: null, customization: { initialEnabled: true, stickerEnabled: true, referenceImagesEnabled: true, extraRequestEnabled: true }, optionGroups: [] },
+  { id: '20000000-0000-0000-0000-000000000001', type: 'shirt', name: '이니셜 티셔츠', description: '', unitPrice: 33000, stockLimit: null, remainingStock: null, customization: { initialEnabled: true, birthDateEnabled: false, stickerEnabled: true, referenceImagesEnabled: true, extraRequestEnabled: true }, optionGroups: [{ id: '30000000-0000-4000-8000-000000000001', name: '사이즈', selectionType: 'single', required: true, minSelections: 1, maxSelections: 1, sortOrder: 0, active: true, values: [{ id: '40000000-0000-4000-8000-000000000001', label: 'M', priceDelta: 0, sortOrder: 0, active: true }, { id: '40000000-0000-4000-8000-000000000002', label: '2XL', priceDelta: 2000, sortOrder: 1, active: true }] }] },
+  { id: '20000000-0000-0000-0000-000000000002', type: 'bag', name: '이니셜 가방', description: '', unitPrice: 20000, stockLimit: null, remainingStock: null, customization: { initialEnabled: true, birthDateEnabled: false, stickerEnabled: true, referenceImagesEnabled: true, extraRequestEnabled: true }, optionGroups: [] },
 ]
 
 const validOrder = {
@@ -16,6 +16,18 @@ const validOrder = {
 }
 
 describe('order validation', () => {
+  it('생년월일을 주문자 정보가 아닌 각 상품의 제작 정보로 검증한다', () => {
+    const datedItem = { ...validOrder.items[0], birthDate: '2000-02-29' }
+    const parsed = orderFormSchema.parse({ ...validOrder, items: [datedItem, { ...datedItem, clientId: crypto.randomUUID(), birthDate: '2020-05-06' }] })
+    expect(parsed.items.map((item) => item.birthDate)).toEqual(['2000-02-29', '2020-05-06'])
+    expect(parsed).not.toHaveProperty('birthDate')
+    for (const birthDate of ['', undefined]) {
+      expect(orderFormSchema.safeParse({ ...validOrder, items: [{ ...datedItem, birthDate }] }).success).toBe(true)
+    }
+    expect(orderFormSchema.safeParse({ ...validOrder, items: [{ ...datedItem, birthDate: '2001-02-29' }] }).success).toBe(false)
+    const update = customerOrderUpdateSchema.parse({ ...validOrder, items: [{ ...datedItem, id: crypto.randomUUID() }] })
+    expect(update.items[0].birthDate).toBe('2000-02-29')
+  })
   it('상품별 커스텀 주문을 허용한다', () => expect(orderFormSchema.safeParse(validOrder).success).toBe(true))
   it('유효한 이메일 주소를 필수로 요구하고 정규화한다', () => {
     expect(orderFormSchema.parse({ ...validOrder, email: ' Buyer@Example.COM ' }).email).toBe('buyer@example.com')

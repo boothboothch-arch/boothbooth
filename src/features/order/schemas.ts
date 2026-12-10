@@ -3,6 +3,9 @@ import { INITIAL_TEXT_LIMIT } from './domain/order'
 
 const optionalNote = z.string().trim().max(300, '300자 이내로 입력해주세요.')
 const databaseId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+export const itemBirthDateSchema = z.string().trim()
+  .refine((value) => !value || z.iso.date().safeParse(value).success, '제작할 생년월일을 올바른 날짜로 입력해주세요.')
+  .optional()
 
 export const uploadedImageSchema = z.object({
   id: z.uuid(),
@@ -15,6 +18,7 @@ export const orderItemSchema = z.object({
   selectedOptionValueIds: z.array(z.uuid()).max(30),
   initialText: z.string().trim().max(40).refine((text) => !text || /^[A-Za-z ]+$/.test(text), '이니셜은 영문 대·소문자만 입력해주세요.').refine((text) => text.replaceAll(' ', '').length <= INITIAL_TEXT_LIMIT, `이니셜은 공백 제외 ${INITIAL_TEXT_LIMIT}자까지 입력할 수 있어요.`),
   initialLineCount: z.union([z.literal(1), z.literal(2)]),
+  birthDate: itemBirthDateSchema,
   stickerSelected: z.boolean().nullable().refine((value) => value !== null, '랜덤 스티커 선택 여부를 골라주세요.'),
   stickerCategories: z.string().trim().max(200),
   extraRequest: optionalNote,

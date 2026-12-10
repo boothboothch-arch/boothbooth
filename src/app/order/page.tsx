@@ -80,7 +80,7 @@ export default async function OrderPage() {
           ? (product.option_groups as ProductConfig["optionGroups"])
           : [],
         customization: {
-          initialEnabled: true,
+          initialEnabled: true, birthDateEnabled: false,
           stickerEnabled: true,
           referenceImagesEnabled: true,
           extraRequestEnabled: true,
