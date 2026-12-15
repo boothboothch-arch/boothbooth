@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ExternalLink, History, Pencil, Save, ShoppingBag, Shirt, X } from 'lucide-react'
 import { updateOrderItemAction } from '@/features/admin/actions'
-import { INITIAL_TEXT_LIMIT, limitInitialTextInput, type OrderItemView, type OrderView, type ProductConfig } from '@/features/order/domain/order'
+import { INITIAL_TEXT_LIMIT, isVariantOptionGroup, limitInitialTextInput, type OrderItemView, type OrderView, type ProductConfig } from '@/features/order/domain/order'
+import { getVariantSelection, historicalVariantPriceAdjustment, ProductVariantPicker, replaceVariantSelection } from '@/features/order/ui/product-variant-picker'
 import { Button } from '@/shared/ui/button'
 
 type ChangeLog = {
@@ -31,6 +32,8 @@ function money(value: number) {
 
 export function AdminOrderItemEditor({ orderId, orderNumber, orderState, item, index, product, logs }: Props) {
   const [editing, setEditing] = useState(false)
+  const [showVariantErrors, setShowVariantErrors] = useState(false)
+  const [editedVariantGroups, setEditedVariantGroups] = useState(() => new Set<string>())
   const [selectedOptionValueIds, setSelectedOptionValueIds] = useState(() => item.selectedOptions.map((option) => option.valueId))
   const [initialLineCount, setInitialLineCount] = useState(item.initialLineCount)
   const [initialText, setInitialText] = useState(item.initialText)
@@ -42,15 +45,23 @@ export function AdminOrderItemEditor({ orderId, orderNumber, orderState, item, i
   const selected = useMemo(() => new Set(selectedOptionValueIds), [selectedOptionValueIds])
   const originalOptionValueIds = item.selectedOptions.map((option) => option.valueId)
   const optionsChanged = selectedOptionValueIds.length !== originalOptionValueIds.length || originalOptionValueIds.some((id) => !selected.has(id))
+  const missingVariants = product?.optionGroups.some((group) => {
+    if (!group.active || !group.required || !isVariantOptionGroup(group)) return false
+    const historicalOption = item.selectedOptions.find((option) => option.groupId === group.id)
+    return (historicalOption || editedVariantGroups.has(group.id)) && !getVariantSelection(group, selectedOptionValueIds, historicalOption)
+  })
   const configuredSurcharge = product?.optionGroups
-    .filter((group) => group.active)
-    .flatMap((group) => group.values.filter((option) => option.active))
+    .filter((group) => group.active || isVariantOptionGroup(group))
+    .flatMap((group) => isVariantOptionGroup(group) ? group.values : group.values.filter((option) => option.active))
     .reduce((sum, option) => sum + (selected.has(option.id) ? option.priceDelta : 0), 0) ?? item.optionSurcharge
-  const previewSurcharge = optionsChanged ? configuredSurcharge : item.optionSurcharge
+  const variantAdjustment = product ? historicalVariantPriceAdjustment(product, selectedOptionValueIds, item.selectedOptions) : 0
+  const previewSurcharge = optionsChanged ? configuredSurcharge + variantAdjustment : item.optionSurcharge
   const previewLineAmount = item.unitPrice + previewSurcharge
   const amountDelta = previewLineAmount - item.lineAmount
 
   function reset() {
+    setShowVariantErrors(false)
+    setEditedVariantGroups(new Set())
     setSelectedOptionValueIds(item.selectedOptions.map((option) => option.valueId))
     setInitialLineCount(item.initialLineCount)
     setInitialText(item.initialText)
@@ -76,6 +87,11 @@ export function AdminOrderItemEditor({ orderId, orderNumber, orderState, item, i
   }
 
   function confirmSave(event: React.FormEvent<HTMLFormElement>) {
+    if (missingVariants) {
+      event.preventDefault()
+      setShowVariantErrors(true)
+      return
+    }
     const warnings: string[] = []
     if (orderState === 'preparing') warnings.push('이미 제작에 반영됐을 수 있습니다. 제작 담당자에게 변경 내용을 반드시 전달해주세요.')
     if (amountDelta !== 0) warnings.push(`주문 금액이 ${money(item.lineAmount)}에서 ${money(previewLineAmount)}(으)로 변경됩니다.`)
@@ -111,6 +127,25 @@ export function AdminOrderItemEditor({ orderId, orderNumber, orderState, item, i
         <div className="form-grid">
           {(product.customization.birthDateEnabled || birthDate) && <div className="field field--full"><label htmlFor={`birth-date-${item.id}`}>생년월일</label><input id={`birth-date-${item.id}`} type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} /><span className="field__hint">티셔츠에 넣을 생년월일입니다.</span></div>}
           {product.optionGroups.filter((group) => group.active).map((group) => {
+            if (isVariantOptionGroup(group)) {
+              const historicalOption = item.selectedOptions.find((option) => option.groupId === group.id)
+              const selectedOptionId = getVariantSelection(group, selectedOptionValueIds, historicalOption)
+              const interacted = editedVariantGroups.has(group.id)
+              const missingSelection = group.required && (interacted || historicalOption) && !selectedOptionId
+              function updateVariant(valueId?: string, wasEdited = true) {
+                setEditedVariantGroups((current) => {
+                  const next = new Set(current)
+                  if (wasEdited) next.add(group.id)
+                  else next.delete(group.id)
+                  return next
+                })
+                setSelectedOptionValueIds((current) => replaceVariantSelection(group, current, valueId, historicalOption))
+              }
+              return <ProductVariantPicker key={group.id} group={group} selectedOptionId={selectedOptionId} historicalOption={historicalOption}
+                error={showVariantErrors && missingSelection ? '선택을 완료해주세요.' : undefined}
+                onRestore={interacted && !historicalOption ? () => updateVariant(undefined, false) : undefined}
+                onSelect={updateVariant} />
+            }
             const activeValues = group.values.filter((option) => option.active)
             const selectedCount = activeValues.filter((option) => selected.has(option.id)).length
             const minimum = group.required ? Math.max(1, group.minSelections) : group.minSelections

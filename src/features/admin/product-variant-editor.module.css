@@ -1,0 +1,196 @@
+.editor,
+.section,
+.detailsBody,
+.bulk {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.editor {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.section {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.editor h4,
+.editor p {
+  margin: 0;
+}
+
+.editor h4 {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.editor p,
+.details summary span,
+.pickList summary {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.toolbar,
+.inline,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toolbar {
+  justify-content: space-between;
+}
+
+.inline {
+  align-items: end;
+}
+
+.inline > label,
+.toolbar > label {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.toolbar input[type="search"] {
+  width: min(100%, 240px);
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.toolbar input[type="search"]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.editor label > span {
+  overflow-wrap: anywhere;
+}
+
+.details,
+.bulk {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.details > summary,
+.pickList > summary,
+.mapping > summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.details > summary {
+  padding: 10px 12px;
+  color: var(--ink);
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.details > summary > span {
+  margin-inline-start: 7px;
+}
+
+.detailsBody,
+.bulk {
+  padding: 12px;
+}
+
+.detailsBody {
+  border-top: 1px solid var(--border);
+}
+
+.valueGrid,
+.selectGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  gap: 8px;
+}
+
+.value {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+
+.value > input {
+  min-width: 0;
+  flex: 1;
+}
+
+.value > button {
+  flex: 0 0 auto;
+}
+
+.selectGrid > label,
+.selectGrid select {
+  min-width: 0;
+}
+
+.pickList > div,
+.mapping > div {
+  margin-top: 8px;
+}
+
+.feedback:empty {
+  display: none;
+}
+
+.unassigned {
+  border-color: var(--border-strong);
+}
+
+.unassignedRow,
+.combination {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.combination {
+  grid-template-columns: minmax(0, 1fr) minmax(82px, 116px) auto auto;
+  align-items: center;
+}
+
+.combination > strong,
+.unassignedRow > strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.mapping {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.unassignedRow > button {
+  justify-self: start;
+}
+
+@media (max-width: 600px) {
+  .editor {
+    padding: 12px;
+  }
+
+  .combination {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

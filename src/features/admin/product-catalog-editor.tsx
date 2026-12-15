@@ -2,28 +2,14 @@
 
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import type { ProductOptionGroup, ProductOptionValue } from "@/features/order/domain/order";
 import { removeProductAction, saveProductAction } from "./actions";
+import { catalogOptionGroupsSchema } from "./catalog-option-schema";
+import { ProductVariantEditor } from "./product-variant-editor";
 import { Button } from "@/shared/ui/button";
 
-export type CatalogOptionValue = {
-  id: string;
-  label: string;
-  priceDelta: number;
-  sortOrder: number;
-  active: boolean;
-};
-
-export type CatalogOptionGroup = {
-  id: string;
-  name: string;
-  selectionType: "single" | "multiple";
-  required: boolean;
-  minSelections: number;
-  maxSelections: number;
-  sortOrder: number;
-  active: boolean;
-  values: CatalogOptionValue[];
-};
+export type CatalogOptionValue = ProductOptionValue;
+export type CatalogOptionGroup = ProductOptionGroup;
 
 export type CatalogProduct = {
   id?: string;
@@ -59,6 +45,9 @@ function newGroup(sortOrder = 0): CatalogOptionGroup {
 export function ProductCatalogEditor({ saleId, product }: { saleId: string; product: CatalogProduct }) {
   const [groups, setGroups] = useState(product.optionGroups);
   const [customization, setCustomization] = useState(product.customizationConfig);
+  const [variantIssue, setVariantIssue] = useState("");
+  const [convertedGroup, setConvertedGroup] = useState<CatalogOptionGroup>();
+  const variantGroup = groups.find((group) => group.variantAxes !== undefined);
 
   function patchGroup(index: number, patch: Partial<CatalogOptionGroup>) {
     setGroups((current) => current.map((group, groupIndex) => groupIndex === index ? { ...group, ...patch } : group));
@@ -73,7 +62,15 @@ export function ProductCatalogEditor({ saleId, product }: { saleId: string; prod
 
   return (
     <article className="admin-panel product-editor">
-      <form action={saveProductAction}>
+      <form action={saveProductAction} onSubmit={(event) => {
+        if (!variantGroup) return;
+        const validation = catalogOptionGroupsSchema.safeParse([variantGroup]);
+        if (!validation.success) {
+          event.preventDefault();
+          const issue = validation.error.issues[0];
+          setVariantIssue(issue.code === "custom" ? issue.message : "선택 항목과 값의 이름, 조합의 추가금을 확인해주세요.");
+        }
+      }}>
         <input type="hidden" name="saleId" value={saleId} />
         <input type="hidden" name="productId" value={product.id ?? ""} />
         <input type="hidden" name="optionGroups" value={JSON.stringify(groups)} />
@@ -103,8 +100,33 @@ export function ProductCatalogEditor({ saleId, product }: { saleId: string; prod
         </section>
 
         <section className="product-editor__options">
-          <div className="product-editor__section-heading"><div><h3>옵션 그룹</h3><p>사이즈, 인쇄 방식, 단면·양면처럼 필요한 옵션을 만듭니다.</p></div><Button type="button" variant="secondary" onClick={() => setGroups((current) => [...current, newGroup(current.length)])}><Plus size={14} /> 그룹 추가</Button></div>
-          {groups.map((group, groupIndex) => (
+          <div className="product-editor__section-heading">
+            <div><h3>옵션 그룹</h3><p>의류 종류와 사이즈는 판매 조합으로, 인쇄 방식 같은 추가 선택은 일반 옵션으로 설정합니다.</p></div>
+            <Button type="button" variant="secondary" onClick={() => setGroups((current) => [...current, newGroup(current.length)])}><Plus size={14} /> 그룹 추가</Button>
+          </div>
+          {!variantGroup && <div>
+            <Button type="button" variant="secondary" onClick={() => setGroups((current) => [...current, {
+              ...newGroup(current.length), name: "판매 조합", required: true,
+              minSelections: 1, variantAxes: [], values: [],
+            }])}><Plus size={14} /> 판매 조합 추가</Button>
+          </div>}
+          {groups.map((group, groupIndex) => group.variantAxes !== undefined ? (
+            <ProductVariantEditor
+              key={group.id}
+              group={group}
+              axes={group.variantAxes}
+              onChange={(patch) => {
+                setVariantIssue("");
+                patchGroup(groupIndex, patch);
+              }}
+              savedGroup={product.optionGroups.find((savedGroup) => savedGroup.id === group.id)}
+              onCancel={() => {
+                setGroups((current) => current.flatMap((entry) => entry.id !== group.id ? [entry] : convertedGroup?.id === group.id ? [convertedGroup] : []));
+                setConvertedGroup(undefined);
+                setVariantIssue("");
+              }}
+            />
+          ) : (
             <div className="option-group-editor" key={group.id}>
               <div className="option-group-editor__heading">
                 <input aria-label="옵션 그룹명" value={group.name} placeholder="예: 인쇄 방식" onChange={(event) => patchGroup(groupIndex, { name: event.target.value })} />
@@ -121,8 +143,15 @@ export function ProductCatalogEditor({ saleId, product }: { saleId: string; prod
                 </div>)}
               </div>
               <Button type="button" variant="ghost" onClick={() => patchGroup(groupIndex, { values: [...group.values, newValue(group.values.length)] })}><Plus size={13} /> 선택값 추가</Button>
+              {!variantGroup && group.selectionType === "single" && <div>
+                <Button type="button" variant="ghost" onClick={() => {
+                  setConvertedGroup(group);
+                  patchGroup(groupIndex, { variantAxes: [], active: true, required: true, minSelections: 1, maxSelections: 1 });
+                }}>판매 조합으로 전환</Button>
+              </div>}
             </div>
           ))}
+          {variantIssue && <p className="text-danger" role="alert">{variantIssue}</p>}
         </section>
 
         <div className="form-actions"><Button type="submit">{product.id ? "상품 저장" : "상품 추가"}</Button></div>

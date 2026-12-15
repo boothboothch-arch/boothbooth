@@ -10,6 +10,7 @@ import { createPrivilegedClient } from '@/server/supabase/privileged-client'
 import { INITIAL_TEXT_LIMIT } from '@/features/order/domain/order'
 import { itemBirthDateSchema } from '@/features/order/schemas'
 import { z } from 'zod'
+import { catalogOptionGroupsSchema } from './catalog-option-schema'
 
 function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? '').trim()
@@ -288,18 +289,6 @@ export async function updateSettingsAction(formData: FormData) {
   redirect(settingsUrl(saleId, 'saved') as never)
 }
 
-const optionValueSchema = z.object({
-  id: z.uuid(), label: z.string().trim().min(1).max(80), priceDelta: z.number().int().min(0),
-  sortOrder: z.number().int().min(0), active: z.boolean(),
-})
-const optionGroupSchema = z.object({
-  id: z.uuid(), name: z.string().trim().min(1).max(80), selectionType: z.enum(['single', 'multiple']),
-  required: z.boolean(), minSelections: z.number().int().min(0), maxSelections: z.number().int().min(1),
-  sortOrder: z.number().int().min(0), active: z.boolean(), values: z.array(optionValueSchema).min(1),
-}).refine((group) => group.minSelections <= group.maxSelections, '최소 선택 수는 최대 선택 수보다 클 수 없습니다.')
-  .refine((group) => group.maxSelections <= group.values.filter((option) => option.active).length || !group.active, '최대 선택 수는 사용 중인 선택값 수보다 클 수 없습니다.')
-  .refine((group) => new Set(group.values.map((option) => option.id)).size === group.values.length, '선택값 식별자가 중복되었습니다.')
-
 export async function saveProductAction(formData: FormData) {
   await requireAdmin()
   const saleId = value(formData, 'saleId')
@@ -308,7 +297,7 @@ export async function saveProductAction(formData: FormData) {
   const stockText = value(formData, 'stockLimit')
   const stockLimit = stockText ? Number(stockText) : null
   const sortOrder = Number(value(formData, 'sortOrder'))
-  const optionGroups = z.array(optionGroupSchema).refine((groups) => new Set(groups.map((group) => group.id)).size === groups.length, '옵션 그룹 식별자가 중복되었습니다.').safeParse(jsonValue(formData, 'optionGroups', null))
+  const optionGroups = catalogOptionGroupsSchema.safeParse(jsonValue(formData, 'optionGroups', null))
   const customizationConfig = z.object({
     birthDateEnabled: z.boolean().optional().default(false),
     initialEnabled: z.boolean(), stickerEnabled: z.boolean(), referenceImagesEnabled: z.boolean(), extraRequestEnabled: z.boolean(),

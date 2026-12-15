@@ -2784,6 +2784,38 @@ textarea:focus-visible {
   color: var(--muted);
   font-size: 10px;
 }
+.sale-variant-preview {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.sale-variant-preview__products {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.sale-variant-preview__product {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.sale-variant-preview__product h3 {
+  font-size: 16px;
+}
+.sale-variant-preview__amount {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
 .settings-product-summary {
   display: flex;
   align-items: center;

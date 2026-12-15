@@ -5,7 +5,21 @@ export type DeliveryZone = 'standard' | 'remote'
 export type PostalCodeRange = { name: string; start: string; end: string }
 export const INITIAL_TEXT_LIMIT = 12
 
-export type ProductOptionValue = { id: string; label: string; priceDelta: number; sortOrder: number; active: boolean }
+export type ProductVariantAxis = {
+  id: string
+  name: string
+  values: { id: string; label: string }[]
+}
+
+export type ProductOptionValue = {
+  id: string
+  label: string
+  priceDelta: number
+  sortOrder: number
+  active: boolean
+  variantValues?: Record<string, string>
+}
+
 export type ProductOptionGroup = {
   id: string
   name: string
@@ -16,6 +30,7 @@ export type ProductOptionGroup = {
   sortOrder: number
   active: boolean
   values: ProductOptionValue[]
+  variantAxes?: ProductVariantAxis[]
 }
 
 export type ProductConfig = {
@@ -28,6 +43,30 @@ export type ProductConfig = {
   remainingStock: number | null
   optionGroups: ProductOptionGroup[]
   customization: { initialEnabled: boolean; birthDateEnabled: boolean; stickerEnabled: boolean; referenceImagesEnabled: boolean; extraRequestEnabled: boolean }
+}
+
+export function isVariantOptionGroup(group: ProductOptionGroup): group is ProductOptionGroup & { variantAxes: ProductVariantAxis[] } {
+  return Boolean(group.variantAxes?.length)
+}
+
+export function getSellableVariantOptions(group: ProductOptionGroup) {
+  if (!group.active || !isVariantOptionGroup(group)) return []
+
+  const axisValues = group.variantAxes.map((axis) => ({
+    id: axis.id,
+    valueIds: new Set(axis.values.map((value) => value.id)),
+  }))
+
+  return group.values.filter((option): option is ProductOptionValue & { variantValues: Record<string, string> } => {
+    const selection = option.variantValues
+    return option.active && Boolean(selection && Object.keys(selection).length === axisValues.length &&
+      axisValues.every((axis) => axis.valueIds.has(selection[axis.id])))
+  })
+}
+
+export function hasSellableProductOptions(product: Pick<ProductConfig, 'optionGroups'>) {
+  return product.optionGroups.every((group) => !group.active || !group.required ||
+    !isVariantOptionGroup(group) || getSellableVariantOptions(group).length > 0)
 }
 
 export type OrderItemImageView = {

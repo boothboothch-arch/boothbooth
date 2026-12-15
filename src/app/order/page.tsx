@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import { PageShell } from "@/shared/ui/site-shell";
 import { Badge } from "@/shared/ui/badge";
 import { OrderForm } from "@/features/order/ui/order-form";
-import type {
-  PostalCodeRange,
-  ProductConfig,
+import {
+  hasSellableProductOptions,
+  type PostalCodeRange,
+  type ProductConfig,
 } from "@/features/order/domain/order";
 import { hasServerEnv } from "@/shared/config/env";
 import { createPrivilegedClient } from "@/server/supabase/privileged-client";
@@ -92,9 +93,12 @@ export default async function OrderPage() {
     }),
   );
   const availableProducts = products.filter(
-    (product) => product.remainingStock === null || product.remainingStock > 0,
+    (product) => hasSellableProductOptions(product) &&
+      (product.remainingStock === null || product.remainingStock > 0),
   );
-  if (!availableProducts.length) redirect("/");
+  if (!availableProducts.length) {
+    redirect(sale?.sale_kind === "test" ? `/test/${reservationData.saleId}` : "/");
+  }
   const remotePostalRanges: PostalCodeRange[] = (remoteZones ?? []).map(
     (zone) => ({
       name: zone.name,

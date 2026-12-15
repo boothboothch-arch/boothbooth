@@ -1,10 +1,20 @@
 import Link from 'next/link'
 import { ArrowLeft, ExternalLink, MapPin, PackageCheck, Truck } from 'lucide-react'
 import { notFound } from 'next/navigation'
+import { SaleVariantPreview } from '@/features/admin/ui/sale-variant-preview'
+import { getSellableVariantOptions, isVariantOptionGroup, type ProductOptionGroup } from '@/features/order/domain/order'
 import { createPrivilegedClient } from '@/server/supabase/privileged-client'
 import { Badge } from '@/shared/ui/badge'
 
-type OptionGroup = { id: string; name: string; active: boolean; values: { id: string; label: string; priceDelta: number; active: boolean }[] }
+type PreviewProduct = {
+  id: string
+  name: string
+  active: boolean
+  unit_price: number
+  stock_limit: number | null
+  description: string
+  optionGroups: ProductOptionGroup[]
+}
 
 export default async function SalePreviewPage({ params }: { params: Promise<{ saleId: string }> }) {
   const { saleId } = await params
@@ -15,6 +25,14 @@ export default async function SalePreviewPage({ params }: { params: Promise<{ sa
     client.from('orders').select('id', { count: 'exact', head: true }).eq('sale_id', saleId).neq('order_state', 'cancelled'),
   ])
   if (!sale) notFound()
+  const catalog: PreviewProduct[] = (products ?? []).map((product) => ({
+    ...product,
+    optionGroups: (Array.isArray(product.option_groups) ? product.option_groups as ProductOptionGroup[] : [])
+      .filter((group) => group.active),
+  }))
+  const variantPreviews = catalog.filter((product) => product.active).flatMap((product) =>
+    product.optionGroups.filter(isVariantOptionGroup).map((group) => ({ product, group })),
+  )
   const statusLabel: Record<string, string> = { draft: '초안 미리보기', published: '고객 공개 중', archived: '보관된 판매' }
   return (
     <>
@@ -24,10 +42,38 @@ export default async function SalePreviewPage({ params }: { params: Promise<{ sa
         <div className="preview-capacity"><span>남은 주문 가능 건수</span><strong>{Math.max(0, sale.order_limit - (orders ?? 0))}</strong><small>총 {sale.order_limit}건 · 현재 작성 중 슬롯 제외</small></div>
       </section>
       <section className="preview-grid">
-        <article className="admin-panel"><PackageCheck size={20} /><h2>상품과 옵션</h2>{(products ?? []).map((product) => { const groups = (Array.isArray(product.option_groups) ? product.option_groups : []) as OptionGroup[]; return <div className="preview-product" key={product.id}><strong>{product.name}{!product.active && ' (숨김)'}</strong><span>{product.unit_price.toLocaleString('ko-KR')}원{product.stock_limit !== null ? ` · 한정 ${product.stock_limit}개` : ''}</span>{product.description && <small>{product.description}</small>}{groups.filter((group) => group.active).map((group) => <small key={group.id}>{group.name} {(group.values ?? []).filter((value) => value.active).map((value) => `${value.label}${value.priceDelta ? ` (${value.priceDelta > 0 ? '+' : ''}${value.priceDelta.toLocaleString('ko-KR')}원)` : ''}`).join(' · ')}</small>)}</div>})}{!products?.length && <p className="text-danger">등록된 상품이 없습니다.</p>}</article>
+        <article className="admin-panel">
+          <PackageCheck size={20} />
+          <h2>상품과 옵션</h2>
+          {catalog.map((product) => (
+            <div className="preview-product" key={product.id}>
+              <strong>{product.name}{!product.active && ' (숨김)'}</strong>
+              <span>{product.unit_price.toLocaleString('ko-KR')}원{product.stock_limit !== null ? ` · 한정 ${product.stock_limit}개` : ''}</span>
+              {product.description && <small>{product.description}</small>}
+              {product.optionGroups.map((group) => (
+                <small key={group.id}>{group.name} {isVariantOptionGroup(group)
+                  ? `· 판매 조합 ${getSellableVariantOptions(group).length}개`
+                  : group.values.filter((value) => value.active).map((value) =>
+                    `${value.label}${value.priceDelta ? ` (${value.priceDelta > 0 ? '+' : ''}${value.priceDelta.toLocaleString('ko-KR')}원)` : ''}`,
+                  ).join(' · ')}</small>
+              ))}
+            </div>
+          ))}
+          {!catalog.length && <p className="text-danger">등록된 상품이 없습니다.</p>}
+        </article>
         <article className="admin-panel"><Truck size={20} /><h2>배송</h2><p>{sale.free_shipping_threshold.toLocaleString('ko-KR')}원 이상 무료배송</p><p>미만 배송비 {sale.shipping_fee.toLocaleString('ko-KR')}원</p><p>제주·도서산간 추가 {sale.remote_area_surcharge.toLocaleString('ko-KR')}원</p><small>{sale.shipping_notice || '추가 배송 안내 없음'}</small></article>
         <article className="admin-panel"><MapPin size={20} /><h2>직접 픽업</h2><p>{sale.pickup_name}</p><small>{sale.pickup_address || '픽업 주소 미입력'}</small>{sale.pickup_notice && <p>{sale.pickup_notice}</p>}</article>
       </section>
+      {variantPreviews.length > 0 && (
+        <section className="admin-panel sale-variant-preview" aria-labelledby="sale-variant-preview-title">
+          <h2 id="sale-variant-preview-title">주문서 옵션 미리보기</h2>
+          <div className="sale-variant-preview__products">
+            {variantPreviews.map(({ product, group }) => (
+              <SaleVariantPreview key={`${product.id}-${group.id}`} productName={product.name} unitPrice={product.unit_price} group={group} />
+            ))}
+          </div>
+        </section>
+      )}
       <div className="notice">계좌번호는 주문 완료·조회 화면에서만 표시되므로 이 미리보기에는 노출하지 않습니다.</div>
     </>
   )

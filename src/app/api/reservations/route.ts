@@ -23,6 +23,8 @@ function mapReservationError(message: string) {
     return new ApiProblem("SALE_ENDED", "판매가 종료되었어요.", 409);
   if (message.includes("SALE_PAUSED"))
     return new ApiProblem("SALE_PAUSED", "판매가 조기 마감되었어요.", 409);
+  if (message.includes("NO_ORDERABLE_PRODUCTS"))
+    return new ApiProblem("NO_ORDERABLE_PRODUCTS", "현재 주문 가능한 상품이 없어요.", 409);
   if (message.includes("SOLD_OUT"))
     return new ApiProblem("SOLD_OUT", "현재 주문 가능한 자리가 없어요.", 409);
   if (message.includes("RESERVATION_ALREADY_USED"))

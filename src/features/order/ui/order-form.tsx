@@ -23,6 +23,8 @@ import { prepareImage, type ImageDraft } from "../client-image";
 import { useOrderReservation } from "../use-order-reservation";
 import {
   INITIAL_TEXT_LIMIT,
+  hasSellableProductOptions,
+  isVariantOptionGroup,
   itemPrice,
   limitInitialTextInput,
   orderTotals,
@@ -30,6 +32,7 @@ import {
   type ProductConfig,
 } from "../domain/order";
 import { orderFormSchema, type OrderFormInput } from "../schemas";
+import { getSingleVariantOptionId, getVariantSelection, ProductVariantPicker, replaceVariantSelection } from "./product-variant-picker";
 
 type PostcodeConstructor = new (options: {
   oncomplete: (data: { zonecode: string; address: string }) => void;
@@ -70,6 +73,10 @@ function itemDefaults(product: ProductConfig): OrderFormInput["items"][number] {
   const selectedOptionValueIds = product.optionGroups
     .filter((group) => group.active)
     .flatMap((group) => {
+      if (isVariantOptionGroup(group)) {
+        const optionId = getSingleVariantOptionId(group);
+        return optionId ? [optionId] : [];
+      }
       const activeValues = group.values
         .filter((option) => option.active);
       const minimum = group.required
@@ -101,14 +108,13 @@ export function OrderForm({
   remoteAreaSurcharge,
   remotePostalRanges,
 }: Props) {
-  const firstProduct =
-    products.find(
-      (product) =>
-        product.remainingStock === null || product.remainingStock > 0,
-    ) ?? products[0];
+  const firstProduct = products.find((product) =>
+    (product.remainingStock === null || product.remainingStock > 0) && hasSellableProductOptions(product),
+  );
   const { now, idleWarning, reservationError, expired, markActivity, beginSubmission, submissionFailed, releaseAndLeave } =
     useOrderReservation(hardExpiresAt, serverNow);
   const [submitError, setSubmitError] = useState("");
+  const [showVariantErrors, setShowVariantErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadLabel, setUploadLabel] = useState("");
   const [images, setImages] = useState<Record<string, ImageDraft[]>>({});
@@ -131,7 +137,7 @@ export function OrderForm({
       addressDetail: "",
       cashReceiptType: "none",
       cashReceiptIdentifier: "",
-      items: [itemDefaults(firstProduct)],
+      items: firstProduct ? [itemDefaults(firstProduct)] : [],
       privacyConsent: false,
       customOrderConsent: false,
       website: "",
@@ -143,32 +149,26 @@ export function OrderForm({
     keyName: "fieldKey",
   });
   const watchedItems = form.watch("items");
+  const hasUnselectedVariant = (orderItems: OrderFormInput["items"]) => orderItems.some((item) =>
+    products.find((product) => product.id === item.productId)?.optionGroups.some((group) =>
+      group.active && group.required && isVariantOptionGroup(group) &&
+      !getVariantSelection(group, item.selectedOptionValueIds),
+    ),
+  );
+  const missingVariants = hasUnselectedVariant(watchedItems);
   const fulfillmentType = form.watch("fulfillmentType");
   const postalCode = form.watch("postalCode");
   const baseAddress = form.watch("address");
   const cashReceiptType = form.watch("cashReceiptType");
   const cashReceiptIdentifierError =
     form.formState.errors.cashReceiptIdentifier;
-  const totals = useMemo(
-    () =>
-      orderTotals(products, watchedItems, fulfillmentType, {
-        shippingFee,
-        freeShippingThreshold,
-        remoteAreaSurcharge,
-        postalCode,
-        remotePostalRanges,
-      }),
-    [
-      freeShippingThreshold,
-      fulfillmentType,
-      products,
-      postalCode,
-      remoteAreaSurcharge,
-      remotePostalRanges,
-      shippingFee,
-      watchedItems,
-    ],
-  );
+  const totals = orderTotals(products, watchedItems, fulfillmentType, {
+    shippingFee,
+    freeShippingThreshold,
+    remoteAreaSurcharge,
+    postalCode,
+    remotePostalRanges,
+  });
   const remaining = useMemo(
     () => Date.parse(hardExpiresAt) - now,
     [hardExpiresAt, now],
@@ -393,6 +393,8 @@ export function OrderForm({
   }
 
   async function submit(value: OrderFormInput) {
+    setShowVariantErrors(true);
+    if (hasUnselectedVariant(value.items)) return;
     if (!beginSubmission()) return;
     setSubmitting(true);
     setSubmitError("");
@@ -483,7 +485,7 @@ export function OrderForm({
 
       <form
         className="surface-card order-custom-form"
-        onSubmit={form.handleSubmit(submit)}
+        onSubmit={form.handleSubmit(submit, () => setShowVariantErrors(true))}
       >
         <div className="bot-field" aria-hidden="true">
           <label>
@@ -586,9 +588,9 @@ export function OrderForm({
               const inDraft = watchedItems.filter(
                 (item) => item.productId === product.id,
               ).length;
-              const unavailable =
-                product.remainingStock !== null &&
-                inDraft >= product.remainingStock;
+              const optionsAvailable = hasSellableProductOptions(product);
+              const unavailable = !optionsAvailable ||
+                (product.remainingStock !== null && inDraft >= product.remainingStock);
               const stockTone =
                 product.remainingStock === 0
                   ? "sold-out"
@@ -608,7 +610,9 @@ export function OrderForm({
                   <div className="product-picker-row__info">
                     <div>
                       <strong>{product.name}</strong>
-                      {product.remainingStock !== null && (
+                      {!optionsAvailable ? (
+                        <span className="stock-tag stock-tag--sold-out">주문 불가</span>
+                      ) : product.remainingStock !== null && (
                         <span className={`stock-tag stock-tag--${stockTone}`}>
                           {product.remainingStock === 0
                             ? "품절"
@@ -639,9 +643,8 @@ export function OrderForm({
           <div className="custom-item-list">
             {items.fields.map((field, index) => {
               const current = watchedItems[index] ?? field;
-              const product =
-                products.find((entry) => entry.id === current.productId) ??
-                firstProduct;
+              const product = products.find((entry) => entry.id === current.productId);
+              if (!product) return null;
               const itemImages = images[current.clientId] ?? [];
               return (
                 <article className="custom-item-card" key={field.fieldKey}>
@@ -686,6 +689,24 @@ export function OrderForm({
                     </p>
                   )}
                   <div className="form-grid compact-grid">
+                    {product.optionGroups.filter((group) => group.active && isVariantOptionGroup(group)).map((group) => {
+                      const selectedOptionId = getVariantSelection(group, current.selectedOptionValueIds);
+                      return (
+                        <ProductVariantPicker
+                          key={group.id}
+                          group={group}
+                          autoSelectSingle
+                          selectedOptionId={selectedOptionId}
+                          disabled={submitting || expired}
+                          error={showVariantErrors && group.required && !selectedOptionId ? "선택을 완료해주세요." : undefined}
+                          onSelect={(valueId) => form.setValue(
+                            `items.${index}.selectedOptionValueIds`,
+                            replaceVariantSelection(group, form.getValues(`items.${index}.selectedOptionValueIds`), valueId),
+                            { shouldDirty: true, shouldValidate: true },
+                          )}
+                        />
+                      );
+                    })}
                     {product.customization.birthDateEnabled && (
                       <Field
                         label="생년월일"
@@ -741,7 +762,7 @@ export function OrderForm({
                       </Field>
                     )}
                     {product.optionGroups
-                      .filter((group) => group.active)
+                      .filter((group) => group.active && !isVariantOptionGroup(group))
                       .map((group) => {
                         const selected = new Set(
                           current.selectedOptionValueIds ?? [],
@@ -1236,6 +1257,9 @@ export function OrderForm({
           </p>
         )}
         {submitError && <p className="form-error" role="alert">{submitError}</p>}
+        {showVariantErrors && missingVariants && (
+          <p className="form-error">상품 옵션 선택을 완료해주세요.</p>
+        )}
         {reservationError && <p className="form-error">{reservationError}</p>}
         <div className="form-actions sticky-submit">
           <Button
@@ -1249,7 +1273,7 @@ export function OrderForm({
           <Button type="submit" disabled={submitting || expired}>
             {submitting
               ? uploadLabel || "주문 접수 중…"
-              : `${totals.total.toLocaleString("ko-KR")}원 주문하기`}
+              : missingVariants ? "주문하기" : `${totals.total.toLocaleString("ko-KR")}원 주문하기`}
           </Button>
         </div>
       </form>

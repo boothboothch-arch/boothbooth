@@ -27,11 +27,7 @@ export default async function ProductCatalogPage({ params, searchParams }: Props
       id: product.id, name: product.name, description: product.description ?? "", itemType: product.item_type as "shirt" | "bag",
       unitPrice: product.unit_price, stockLimit: product.stock_limit, sortOrder: product.sort_order ?? 0,
       active: product.active, soldCount: count ?? 0,
-      optionGroups: Array.isArray(product.option_groups) ? (product.option_groups as CatalogProduct["optionGroups"]).map((group) => ({
-        ...group,
-        active: true,
-        values: group.values.map((option) => ({ ...option, active: true })),
-      })) : [],
+      optionGroups: Array.isArray(product.option_groups) ? product.option_groups as CatalogProduct["optionGroups"] : [],
       customizationConfig: { ...defaultCustomization, ...(product.customization_config as Partial<CatalogProduct["customizationConfig"]> ?? {}) },
     };
   }));

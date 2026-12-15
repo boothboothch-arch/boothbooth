@@ -23,6 +23,7 @@ import { prepareImage, type ImageDraft } from "../client-image";
 import {
   INITIAL_TEXT_LIMIT,
   isCustomerEditable,
+  isVariantOptionGroup,
   itemPrice,
   limitInitialTextInput,
   orderStateLabel,
@@ -30,6 +31,12 @@ import {
   type OrderView,
 } from "../domain/order";
 import type { CustomerOrderUpdateInput } from "../schemas";
+import {
+  getVariantSelection,
+  historicalVariantPriceAdjustment,
+  ProductVariantPicker,
+  replaceVariantSelection,
+} from "./product-variant-picker";
 
 type EditableImage =
   | {
@@ -140,6 +147,8 @@ export function OrderDetail({
   const [order, setOrder] = useState(initialOrder);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showVariantErrors, setShowVariantErrors] = useState(false);
+  const [editedVariantGroups, setEditedVariantGroups] = useState(() => new Set<string>());
   const [preparingImages, setPreparingImages] = useState(false);
   const [error, setError] = useState("");
   const [uploadLabel, setUploadLabel] = useState("");
@@ -198,6 +207,16 @@ export function OrderDetail({
     (sum, images) => sum + images.length,
     0,
   );
+  const missingVariants = draft.items.some((item) => {
+    const product = order.availableProducts.find((entry) => entry.id === item.productId);
+    const existingItem = order.items.find((entry) => entry.id === item.id);
+    return product?.optionGroups.some((group) => {
+      if (!group.active || !group.required || !isVariantOptionGroup(group)) return false;
+      const historicalOption = existingItem?.selectedOptions.find((option) => option.groupId === group.id);
+      const edited = editedVariantGroups.has(`${item.id}/${group.id}`);
+      return (!existingItem || historicalOption || edited) && !getVariantSelection(group, item.selectedOptionValueIds, historicalOption);
+    });
+  });
 
   useEffect(() => {
     editImagesRef.current = editImages;
@@ -295,6 +314,8 @@ export function OrderDetail({
     setEditImages(nextImages);
     setDraft(orderDraft(nextOrder));
     setImageErrors({});
+    setShowVariantErrors(false);
+    setEditedVariantGroups(new Set());
     setUploadLabel("");
     setError("");
   }
@@ -485,6 +506,8 @@ export function OrderDetail({
     return uploaded;
   }
   async function save() {
+    setShowVariantErrors(true);
+    if (missingVariants) return;
     setSaving(true);
     setError("");
     setImageErrors({});
@@ -1062,6 +1085,12 @@ export function OrderDetail({
                 );
                 if (!product) return null;
                 const selected = new Set(item.selectedOptionValueIds);
+                const existingItem = order.items.find((entry) => entry.id === item.id);
+                const historicalOptions = existingItem?.selectedOptions ?? [];
+                const optionSetUnchanged = selected.size === historicalOptions.length && historicalOptions.every((option) => selected.has(option.valueId));
+                const variantAmount = existingItem && optionSetUnchanged
+                  ? existingItem.lineAmount
+                  : itemPrice(product, item.selectedOptionValueIds) + historicalVariantPriceAdjustment(product, item.selectedOptionValueIds, historicalOptions);
                 const itemImages = editImages[item.id] ?? [];
                 return (
                   <div className="editor-item" key={item.id}>
@@ -1072,6 +1101,36 @@ export function OrderDetail({
                       {product.optionGroups
                         .filter((group) => group.active)
                         .map((group) => {
+                          if (isVariantOptionGroup(group)) {
+                            const historicalOption = historicalOptions.find((option) => option.groupId === group.id);
+                            const selectedOptionId = getVariantSelection(group, item.selectedOptionValueIds, historicalOption);
+                            const variantKey = `${item.id}/${group.id}`;
+                            const interacted = editedVariantGroups.has(variantKey);
+                            const missingSelection = group.required && (!existingItem || historicalOption || interacted) && !selectedOptionId;
+                            function updateVariant(valueId?: string, wasEdited = true) {
+                              setEditedVariantGroups((current) => {
+                                const next = new Set(current);
+                                if (wasEdited) next.add(variantKey);
+                                else next.delete(variantKey);
+                                return next;
+                              });
+                              updateItem(index, {
+                                selectedOptionValueIds: replaceVariantSelection(group, item.selectedOptionValueIds, valueId, historicalOption),
+                              });
+                            }
+                            return (
+                              <ProductVariantPicker
+                                key={group.id}
+                                group={group}
+                                selectedOptionId={selectedOptionId}
+                                historicalOption={historicalOption}
+                                disabled={saving}
+                                error={showVariantErrors && missingSelection ? "선택을 완료해주세요." : undefined}
+                                onRestore={existingItem && interacted && !historicalOption ? () => updateVariant(undefined, false) : undefined}
+                                onSelect={updateVariant}
+                              />
+                            );
+                          }
                           const activeValues = group.values.filter(
                             (option) => option.active,
                           );
@@ -1335,6 +1394,12 @@ export function OrderDetail({
                         </div>
                       )}
                     </div>
+                    {product.optionGroups.some((group) => group.active && isVariantOptionGroup(group)) && (
+                      <div className="item-price">
+                        <span>상품 금액</span>
+                        <strong>{variantAmount.toLocaleString("ko-KR")}원</strong>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -1374,6 +1439,9 @@ export function OrderDetail({
                 상품 개수 변경은 카카오톡 채널로 문의해주세요.
               </p>
               {error && <p className="form-error">{error}</p>}
+              {showVariantErrors && missingVariants && (
+                <p className="form-error">상품 옵션 선택을 완료해주세요.</p>
+              )}
               <div className="form-actions">
                 <Button
                   type="button"
