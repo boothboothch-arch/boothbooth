@@ -30,9 +30,11 @@ export default async function SalePreviewPage({ params }: { params: Promise<{ sa
     optionGroups: (Array.isArray(product.option_groups) ? product.option_groups as ProductOptionGroup[] : [])
       .filter((group) => group.active),
   }))
-  const variantPreviews = catalog.filter((product) => product.active).flatMap((product) =>
-    product.optionGroups.filter(isVariantOptionGroup).map((group) => ({ product, group })),
-  )
+  const variantPreviews = catalog.filter((product) => product.active).map((product) => ({
+    product,
+    groups: product.optionGroups.filter((group) => isVariantOptionGroup(group) ||
+      (group.selectionType === 'single' && group.displayAsButtons)),
+  })).filter(({ groups }) => groups.length > 0)
   const statusLabel: Record<string, string> = { draft: '초안 미리보기', published: '고객 공개 중', archived: '보관된 판매' }
   return (
     <>
@@ -68,8 +70,8 @@ export default async function SalePreviewPage({ params }: { params: Promise<{ sa
         <section className="admin-panel sale-variant-preview" aria-labelledby="sale-variant-preview-title">
           <h2 id="sale-variant-preview-title">주문서 옵션 미리보기</h2>
           <div className="sale-variant-preview__products">
-            {variantPreviews.map(({ product, group }) => (
-              <SaleVariantPreview key={`${product.id}-${group.id}`} productName={product.name} unitPrice={product.unit_price} group={group} />
+            {variantPreviews.map(({ product, groups }) => (
+              <SaleVariantPreview key={product.id} productName={product.name} unitPrice={product.unit_price} groups={groups} />
             ))}
           </div>
         </section>

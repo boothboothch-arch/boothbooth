@@ -21,6 +21,7 @@ const optionGroupSchema = z.object({
   sortOrder: z.number().int().min(0), active: z.boolean(),
   values: z.array(optionValueSchema).min(1, '선택값 또는 판매 조합을 하나 이상 등록해주세요.'),
   variantAxes: z.array(variantAxisSchema).min(1, '조합 항목을 하나 이상 등록해주세요.').optional(),
+  displayAsButtons: z.boolean().optional(),
 }).refine((group) => group.minSelections <= group.maxSelections, '최소 선택 수는 최대 선택 수보다 클 수 없습니다.')
   .refine((group) => Boolean(group.variantAxes) || !group.active || group.maxSelections <= group.values.filter((option) => option.active).length, '최대 선택 수는 사용 중인 선택값 수보다 클 수 없습니다.')
   .refine((group) => new Set(group.values.map((option) => option.id)).size === group.values.length, '선택값 식별자가 중복되었습니다.')

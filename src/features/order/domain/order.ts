@@ -31,6 +31,7 @@ export type ProductOptionGroup = {
   active: boolean
   values: ProductOptionValue[]
   variantAxes?: ProductVariantAxis[]
+  displayAsButtons?: boolean
 }
 
 export type ProductConfig = {

@@ -134,6 +134,7 @@ export function ProductCatalogEditor({ saleId, product }: { saleId: string; prod
                 <label className="checkbox"><input type="checkbox" checked={group.required} onChange={(event) => patchGroup(groupIndex, { required: event.target.checked, minSelections: event.target.checked ? Math.max(1, group.minSelections) : 0 })} /><span>필수</span></label>
                 <button type="button" aria-label="옵션 그룹 삭제" onClick={() => setGroups((current) => current.filter((_, index) => index !== groupIndex))}><Trash2 size={15} /></button>
               </div>
+              {group.selectionType === "single" && <label className="checkbox"><input type="checkbox" checked={group.displayAsButtons ?? false} onChange={(event) => patchGroup(groupIndex, { displayAsButtons: event.target.checked })} /><span>버튼으로 표시</span></label>}
               {group.selectionType === "multiple" && <div className="option-group-editor__limits"><label>최소 <input type="number" min="0" value={group.minSelections} onChange={(event) => patchGroup(groupIndex, { minSelections: Number(event.target.value) })} /></label><label>최대 <input type="number" min="1" value={group.maxSelections} onChange={(event) => patchGroup(groupIndex, { maxSelections: Number(event.target.value) })} /></label></div>}
               <div className="option-value-list">
                 {group.values.map((option, valueIndex) => <div className="option-value-editor" key={option.id}>

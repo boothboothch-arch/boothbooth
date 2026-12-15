@@ -27,6 +27,41 @@ export function getSingleVariantOptionId(group: ProductOptionGroup) {
   return options.length === 1 ? options[0].id : undefined;
 }
 
+export function SingleOptionButtons({ group, selectedId, onSelect, disabled }: {
+  group: ProductOptionGroup;
+  selectedId?: string;
+  onSelect: (id?: string) => void;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  const values = group.values.filter((option) => option.active);
+  const choices = !group.required && group.minSelections === 0
+    ? [{ id: "", label: "선택 안 함", priceDelta: 0 }, ...values]
+    : values;
+
+  return (
+    <fieldset className={styles.step} disabled={disabled}>
+      <legend className={styles.legend}>{group.name}</legend>
+      <div className={styles.choices}>
+        {choices.map((choice) => (
+          <label className={styles.choice} key={choice.id}>
+            <input
+              type="radio"
+              name={id}
+              checked={(selectedId ?? "") === choice.id}
+              onChange={() => onSelect(choice.id || undefined)}
+            />
+            <span>
+              {choice.label}
+              {choice.priceDelta > 0 && <small>+{choice.priceDelta.toLocaleString("ko-KR")}원</small>}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function getVariantSelection(
   group: ProductOptionGroup,
   selectedOptionValueIds: string[],

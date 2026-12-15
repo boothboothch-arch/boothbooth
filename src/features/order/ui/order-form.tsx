@@ -32,7 +32,7 @@ import {
   type ProductConfig,
 } from "../domain/order";
 import { orderFormSchema, type OrderFormInput } from "../schemas";
-import { getSingleVariantOptionId, getVariantSelection, ProductVariantPicker, replaceVariantSelection } from "./product-variant-picker";
+import { getSingleVariantOptionId, getVariantSelection, ProductVariantPicker, replaceVariantSelection, SingleOptionButtons } from "./product-variant-picker";
 
 type PostcodeConstructor = new (options: {
   oncomplete: (data: { zonecode: string; address: string }) => void;
@@ -707,6 +707,18 @@ export function OrderForm({
                         />
                       );
                     })}
+                    {product.optionGroups.filter((group) => group.active && !isVariantOptionGroup(group) && group.selectionType === "single" && group.displayAsButtons).map((group) => (
+                      <div className="field field--full" key={group.id}>
+                        <SingleOptionButtons
+                          group={group}
+                          selectedId={group.values.find((option) => option.active && current.selectedOptionValueIds.includes(option.id))?.id}
+                          disabled={submitting || expired}
+                          onSelect={(valueId) => valueId
+                            ? selectOption(index, product, group.id, valueId, true)
+                            : clearOptionGroup(index, product, group.id)}
+                        />
+                      </div>
+                    ))}
                     {product.customization.birthDateEnabled && (
                       <Field
                         label="생년월일"
@@ -762,7 +774,7 @@ export function OrderForm({
                       </Field>
                     )}
                     {product.optionGroups
-                      .filter((group) => group.active && !isVariantOptionGroup(group))
+                      .filter((group) => group.active && !isVariantOptionGroup(group) && !(group.selectionType === "single" && group.displayAsButtons))
                       .map((group) => {
                         const selected = new Set(
                           current.selectedOptionValueIds ?? [],

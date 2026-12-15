@@ -154,3 +154,29 @@ it('preselects a single available choice and requires an explicit selection when
   expect(within(singleCard).getByRole('radio', { name: /^110/ })).toBeChecked()
   expect(screen.getByRole('button', { name: '67,000원 주문하기' })).toBeInTheDocument()
 })
+
+it('renders optional independent options as buttons and preserves the ability to skip them', () => {
+  const group: ProductOptionGroup = {
+    id: crypto.randomUUID(), name: '의류 종류', selectionType: 'single', required: false,
+    minSelections: 0, maxSelections: 1, sortOrder: 0, active: true, displayAsButtons: true,
+    values: [
+      { id: crypto.randomUUID(), label: '반팔', priceDelta: 0, active: true, sortOrder: 0 },
+      { id: crypto.randomUUID(), label: '긴팔', priceDelta: 5000, active: true, sortOrder: 1 },
+    ],
+  }
+  const product: ProductConfig = {
+    id: crypto.randomUUID(), type: 'shirt', name: '성인 티셔츠', description: '', unitPrice: 30000,
+    stockLimit: null, remainingStock: null, optionGroups: [group],
+    customization: { initialEnabled: false, birthDateEnabled: false, stickerEnabled: false, referenceImagesEnabled: false, extraRequestEnabled: false },
+  }
+  render(<OrderForm products={[product]} serverNow={new Date().toISOString()}
+    hardExpiresAt={new Date(Date.now() + 30 * 60_000).toISOString()}
+    shippingFee={3000} freeShippingThreshold={80000} remoteAreaSurcharge={0} remotePostalRanges={[]} />)
+
+  const buttons = within(screen.getByRole('group', { name: '의류 종류' }))
+  expect(buttons.getByRole('radio', { name: '선택 안 함' })).toBeChecked()
+  fireEvent.click(buttons.getByRole('radio', { name: /^긴팔/ }))
+  expect(screen.getByRole('button', { name: '38,000원 주문하기' })).toBeInTheDocument()
+  fireEvent.click(buttons.getByRole('radio', { name: '선택 안 함' }))
+  expect(screen.getByRole('button', { name: '33,000원 주문하기' })).toBeInTheDocument()
+})
