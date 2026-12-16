@@ -50,7 +50,7 @@ export function isVariantOptionGroup(group: ProductOptionGroup): group is Produc
   return Boolean(group.variantAxes?.length)
 }
 
-export function getSellableVariantOptions(group: ProductOptionGroup) {
+export function getConfiguredVariantOptions(group: ProductOptionGroup) {
   if (!group.active || !isVariantOptionGroup(group)) return []
 
   const axisValues = group.variantAxes.map((axis) => ({
@@ -60,9 +60,13 @@ export function getSellableVariantOptions(group: ProductOptionGroup) {
 
   return group.values.filter((option): option is ProductOptionValue & { variantValues: Record<string, string> } => {
     const selection = option.variantValues
-    return option.active && Boolean(selection && Object.keys(selection).length === axisValues.length &&
+    return Boolean(selection && Object.keys(selection).length === axisValues.length &&
       axisValues.every((axis) => axis.valueIds.has(selection[axis.id])))
   })
+}
+
+export function getSellableVariantOptions(group: ProductOptionGroup) {
+  return getConfiguredVariantOptions(group).filter((option) => option.active)
 }
 
 export function hasSellableProductOptions(product: Pick<ProductConfig, 'optionGroups'>) {

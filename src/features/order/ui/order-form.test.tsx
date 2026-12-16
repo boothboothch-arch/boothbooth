@@ -78,6 +78,7 @@ it('preselects a single available choice and requires an explicit selection when
   const white = { id: 'white', label: '흰색' }
   const black = { id: 'black', label: '검정' }
   const kidSize = { id: '110', label: '110' }
+  const stoppedSize = { id: '120', label: '120' }
   const adultSize = { id: 'm', label: 'M' }
   const smallSize = { id: 's', label: 'S' }
   const blackSize = { id: 'xl', label: 'XL' }
@@ -90,10 +91,11 @@ it('preselects a single available choice and requires an explicit selection when
       { id: 'audience', name: '구분', values: [children, adults] },
       { id: 'style', name: '의류 종류', values: [short, long] },
       { id: 'color', name: '색상', values: [white, black] },
-      { id: 'size', name: '사이즈', values: [kidSize, adultSize, smallSize, blackSize] },
+      { id: 'size', name: '사이즈', values: [kidSize, stoppedSize, adultSize, smallSize, blackSize] },
     ],
     values: [
       variant({ audience: children.id, style: short.id, color: white.id, size: kidSize.id }, 1000),
+      variant({ audience: children.id, style: short.id, color: white.id, size: stoppedSize.id }, 5000, false),
       variant({ audience: adults.id, style: short.id, color: white.id, size: adultSize.id }, 2000),
       variant({ audience: adults.id, style: short.id, color: white.id, size: smallSize.id }, 0),
       variant({ audience: adults.id, style: short.id, color: black.id, size: blackSize.id }, 3000),
@@ -125,11 +127,17 @@ it('preselects a single available choice and requires an explicit selection when
   fireEvent.click(picker.getByRole('radio', { name: '아동' }))
   expect(picker.getByRole('radio', { name: '반팔' })).toBeChecked()
   expect(picker.getByRole('radio', { name: '흰색' })).toBeChecked()
-  expect(picker.queryByText('긴팔')).not.toBeInTheDocument()
   expect(picker.queryByRole('radio', { name: /^M/ })).not.toBeInTheDocument()
 
   expect(picker.getByRole('radio', { name: /^110/ })).toBeChecked()
+  const soldOut = picker.getByRole('radio', { name: '120 (품절)' })
+  expect(soldOut).toBeDisabled()
+  expect(soldOut).not.toBeChecked()
   expect(screen.getByRole('button', { name: '34,000원 주문하기' })).toBeInTheDocument()
+
+  fireEvent.click(picker.getByRole('radio', { name: '긴팔' }))
+  expect(picker.getByRole('radio', { name: '110 (품절)' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '주문하기' })).toBeInTheDocument()
 
   fireEvent.click(picker.getByRole('radio', { name: '성인' }))
   expect(picker.queryByRole('radio', { name: /^110/ })).not.toBeInTheDocument()

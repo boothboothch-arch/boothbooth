@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import {
+  getConfiguredVariantOptions,
   getSellableVariantOptions,
   isVariantOptionGroup,
   type OrderItemView,
@@ -34,10 +35,9 @@ export function SingleOptionButtons({ group, selectedId, onSelect, disabled }: {
   disabled?: boolean;
 }) {
   const id = useId();
-  const values = group.values.filter((option) => option.active);
   const choices = !group.required && group.minSelections === 0
-    ? [{ id: "", label: "선택 안 함", priceDelta: 0 }, ...values]
-    : values;
+    ? [{ id: "", label: "선택 안 함", priceDelta: 0, active: true }, ...group.values]
+    : group.values;
 
   return (
     <fieldset className={styles.step} disabled={disabled}>
@@ -48,12 +48,14 @@ export function SingleOptionButtons({ group, selectedId, onSelect, disabled }: {
             <input
               type="radio"
               name={id}
-              checked={(selectedId ?? "") === choice.id}
+              checked={choice.active && (selectedId ?? "") === choice.id}
+              disabled={!choice.active}
               onChange={() => onSelect(choice.id || undefined)}
             />
             <span>
               {choice.label}
-              {choice.priceDelta > 0 && <small>+{choice.priceDelta.toLocaleString("ko-KR")}원</small>}
+              {!choice.active ? <small>(품절)</small>
+                : choice.priceDelta > 0 && <small>+{choice.priceDelta.toLocaleString("ko-KR")}원</small>}
             </span>
           </label>
         ))}
@@ -112,8 +114,8 @@ export function ProductVariantPicker({
   const id = useId();
   const [partialSelection, setPartialSelection] = useState<Record<string, string>>({});
   const axes = group.variantAxes ?? [];
-  const options = getSellableVariantOptions(group);
-  const selected = options.find((option) => option.id === selectedOptionId);
+  const options = getConfiguredVariantOptions(group);
+  const selected = options.find((option) => option.active && option.id === selectedOptionId);
   const selection = selected?.variantValues ?? partialSelection;
   const prefix: Record<string, string> = {};
   const steps = [];
@@ -155,6 +157,7 @@ export function ProductVariantPicker({
           <legend className={styles.legend}>{axis.name}</legend>
           <div className={styles.choices}>
             {choices.map((choice) => {
+              const soldOut = choice.option?.active === false;
               const price = historicalOption && historicalOption.valueId === choice.option?.id
                 ? historicalOption.priceDelta
                 : choice.option?.priceDelta;
@@ -163,11 +166,12 @@ export function ProductVariantPicker({
                   <input
                     type="radio"
                     name={`${id}-${axis.id}`}
-                    checked={selectedValueId === choice.id}
+                    checked={!soldOut && selectedValueId === choice.id}
+                    disabled={soldOut}
                     onChange={() => {
                       let optionId = choice.option?.id;
                       if (!optionId && autoSelectSingle) {
-                        const candidates = matchingOptions.filter((option) => option.variantValues[axis.id] === choice.id);
+                        const candidates = matchingOptions.filter((option) => option.active && option.variantValues[axis.id] === choice.id);
                         if (candidates.length === 1) optionId = candidates[0].id;
                       }
                       setPartialSelection(optionId ? {} : { ...previousValues, [axis.id]: choice.id });
@@ -176,7 +180,8 @@ export function ProductVariantPicker({
                   />
                   <span>
                     {choice.label}
-                    {price ? <small>+{price.toLocaleString("ko-KR")}원</small> : null}
+                    {soldOut ? <small>(품절)</small>
+                      : price ? <small>+{price.toLocaleString("ko-KR")}원</small> : null}
                   </span>
                 </label>
               );
